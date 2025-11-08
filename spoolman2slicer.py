@@ -238,8 +238,11 @@ def delete_all_filaments():
                 os.remove(filename)
 
 
-def write_filament(filament):
+def write_filament(spool):
     """Output the filament to the right file"""
+
+    filament = spool["filament"]
+    filament["spool_id"] = spool["id"]  # Přidání spool ID do filament objektu
 
     filename = get_filament_filename(filament)
     if filename in filename_usage:
@@ -248,7 +251,7 @@ def write_filament(filament):
         filename_usage[filename] = 1
 
     filament_id = filament["id"]
-
+    spool_id = spool["id"]
     # old_filename = filament_id_to_filename.get(filament_id)
     old_filename = get_cached_filename_from_filaments_id(filament)
 
@@ -304,20 +307,21 @@ def load_and_update_all_filaments(url: str):
     spools = load_filaments_from_spoolman(url + "/api/v1/spool")
 
     for spool in spools:
-        filament = spool["filament"]
         for suffix in get_config_suffix():
             for variant in args.variants.split(","):
+                filament = spool["filament"]
                 add_sm2s_to_filament(filament, suffix, variant)
-                write_filament(filament)
+                write_filament(spool)
 
 
-def handle_filament_update(filament):
+def handle_filament_update(spool):
     """Handles update of a filament"""
     for variant in args.variants.split(","):
         for suffix in get_config_suffix():
+            filament = spool["filament"]
             add_sm2s_to_filament(filament, suffix, variant)
             delete_filament(filament, is_update=True)
-            write_filament(filament)
+            write_filament(spool)
 
 
 def handle_spool_update_msg(msg):
@@ -328,13 +332,15 @@ def handle_spool_update_msg(msg):
     if msg["type"] == "added":
         for variant in args.variants.split(","):
             for suffix in get_config_suffix():
+                filament = spool["filament"]
                 add_sm2s_to_filament(filament, suffix, variant)
-                write_filament(filament)
+                write_filament(spool)
     elif msg["type"] == "updated":
-        handle_filament_update(filament)
+        handle_filament_update(spool)
     elif msg["type"] == "deleted":
         for variant in args.variants.split(","):
             for suffix in get_config_suffix():
+                filament = spool["filament"]
                 add_sm2s_to_filament(filament, suffix, variant)
                 delete_filament(filament)
     else:
@@ -348,7 +354,9 @@ def handle_filament_update_msg(msg):
         pass
     elif msg["type"] == "updated":
         filament = msg["payload"]
-        handle_filament_update(filament)
+        # Potřebujeme najít spool pro tento filament - toto bude vyžadovat další úpravu
+        # Pro nyní ponecháváme původní chování
+        handle_filament_update({"filament": filament, "id": "unknown"})
     elif msg["type"] == "deleted":
         pass
     else:
